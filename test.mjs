@@ -293,3 +293,13 @@ console.log("all tests passed");
   const none = chargesFromStripe([legacy], subscriptionTagLookup(subs, []));
   assert.equal(none[0].org, "unassigned");
 }
+
+// catching lessons are not player fees: filed under Lessons by the athlete's name, and kept out of the ledger
+{
+  const ch = chargesFromStripe([{ id: "l1", status: "succeeded", paid: true, amount: 8500, created: 1793000000, amount_refunded: 0, metadata: { org: "voltage", team: "10U", type: "lesson", payer_name: "Dana Roe", player: "Ava Roe" } }]);
+  assert.deepEqual(ch.map((c) => [c.team, c.player, c.kind, c.payer]), [["Lessons", "Ava Roe", "lesson", "Dana Roe"]]);
+  const r = buildReport({ charges: ch, subs: [], bankRows: null, rules: [], start: "2026-06-01", end: "2027-07-31", org: "all", today: "2026-12-09" });
+  assert.equal(r.ledger.some((x) => x.player === "Ava Roe"), false);
+  assert.equal(r.players.some((x) => x.player === "Ava Roe"), false);
+  assert.equal(r.giving.length, 1);
+}

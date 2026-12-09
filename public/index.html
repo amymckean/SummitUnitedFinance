@@ -315,14 +315,19 @@ function render(r) {
     [["Org"],["Team"],["Payments",1],["Gross",1],["Fees",1],["Refunds",1],["Net",1]],
     r.teams.map((t) => `<tr><td>${esc(t.org)}</td><td>${esc(t.team)}</td><td class="n">${t.payments}</td><td class="n">${m(t.gross)}</td><td class="n">${m(t.fees)}</td><td class="n">${m(t.refunds)}</td><td class="n">${m(t.net)}</td></tr>`), [trow(["All", "", { cnt: tsum(r.teams, (t) => t.payments) }, tsum(r.teams, (t) => t.gross), tsum(r.teams, (t) => t.fees), tsum(r.teams, (t) => t.refunds), tsum(r.teams, (t) => t.net)])]));
 
-  cur = 'income'; if (r.giving && r.giving.length) {
+  const givingSection = (list, title, file, nameHead, note) => {
+    if (!list.length) return;
     const net = (c) => c.gross - c.fee - c.refunded;
-    P(`<h2>Donations and sponsorships ${dl("donations_and_sponsorships.csv", ["Date","Org","Type","Name","Detail","Gross","Fee","Net"], r.giving.map((c) => [c.date,c.org,c.kind,c.player,c.payer,m(c.gross),m(c.fee),m(net(c))]))}</h2>` + table(
-      [["Date"],["Org"],["Type"],["Name"],["From / in honor of"],["Gross",1],["Fee",1],["Net",1]],
-      r.giving.map((c) => `<tr><td>${esc(c.date)}</td><td>${esc(c.org)}</td><td>${esc(c.kind)}${c.pending ? ' <span class="muted">(pending)</span>' : ""}</td><td>${esc(c.player)}</td><td>${esc(c.payer)}</td><td class="n">${m(c.gross)}</td><td class="n">${m(c.fee)}</td><td class="n">${m(net(c))}</td></tr>`),
-      [trow(["Total", "", "", "", "", tsum(r.giving, (c) => c.gross), tsum(r.giving, (c) => c.fee), tsum(r.giving, net)])], 10)
-      + `<p class="note">Given through the website, outside the player fees below. Counted in the Board summary's income, but not in Income by team or player.</p>`);
-  }
+    cur = 'income';
+    P(`<h2>${title} ${dl(file, ["Date","Org","Type","Name","Detail","Gross","Fee","Net"], list.map((c) => [c.date,c.org,c.kind,c.player,c.payer,m(c.gross),m(c.fee),m(net(c))]))}</h2>` + table(
+      [["Date"],["Org"],["Type"],[nameHead],["From / in honor of"],["Gross",1],["Fee",1],["Net",1]],
+      list.map((c) => `<tr><td>${esc(c.date)}</td><td>${esc(c.org)}</td><td>${esc(c.kind)}${c.pending ? ' <span class="muted">(pending)</span>' : ""}</td><td>${esc(c.player)}</td><td>${esc(c.payer)}</td><td class="n">${m(c.gross)}</td><td class="n">${m(c.fee)}</td><td class="n">${m(net(c))}</td></tr>`),
+      [trow(["Total", "", "", "", "", tsum(list, (c) => c.gross), tsum(list, (c) => c.fee), tsum(list, net)])], 10)
+      + `<p class="note">${note}</p>`);
+  };
+  const gifts = (r.giving || []).filter((c) => c.kind !== "lesson"), lessons = (r.giving || []).filter((c) => c.kind === "lesson");
+  givingSection(gifts, "Donations and sponsorships", "donations_and_sponsorships.csv", "Name", "Given through the website, outside the player fees below. Counted in the Board summary's income, but not in Income by team or player.");
+  givingSection(lessons, "Catching lessons", "catching_lessons.csv", "Athlete", "Paid on the lesson page, not player fees. Counted in the Board summary's income, but not in Income by team or player.");
   cur = 'income'; P(`<h2>Income by player ${dl("income_by_player.csv", ["Org","Team","Player","Payments","Gross","Fees","Refunds","Net"], r.players.map((p) => [p.org,p.team,p.player,p.payments,m(p.gross),m(p.fees),m(p.refunds),m(p.net)]))}</h2>` + table(
     [["Org"],["Team"],["Player"],["Payments",1],["Gross",1],["Fees",1],["Refunds",1],["Net",1]],
     r.players.map((p) => `<tr><td>${esc(p.org)}</td><td>${esc(p.team)}</td><td>${esc(p.player)}</td><td class="n">${p.payments}</td><td class="n">${m(p.gross)}</td><td class="n">${m(p.fees)}</td><td class="n">${m(p.refunds)}</td><td class="n">${m(p.net)}</td></tr>`), [trow(["All", "", "", { cnt: tsum(r.players, (p) => p.payments) }, tsum(r.players, (p) => p.gross), tsum(r.players, (p) => p.fees), tsum(r.players, (p) => p.refunds), tsum(r.players, (p) => p.net)])], 10));
