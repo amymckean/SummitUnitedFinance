@@ -25,7 +25,7 @@ assert.ok(rep.ledger.length === 13); // 11 demo players + Natalie Thody (check) 
 
 // Tahoma SD payment is split: Voltage share by category, remainder to Summit; built-in rules classify the rest
 import { BUILTIN_RULES, SPLITS, BUDGETS } from "./lib/builtin.mjs";
-import { classify, budgetVsActual } from "./lib/logic.mjs";
+import { classify, budgetVsActual, bankByOrg } from "./lib/logic.mjs";
 const bank = classify([
   { date: "2026-10-08", desc: "POS Withdrawal TAHOMA SD 25720 MAPLE VALLEY-BLAC", amount: -1159.03 },
   { date: "2026-10-03", desc: "POS Withdrawal HOME BASE * (1 OF 1 PA", amount: -1174.5 },
@@ -43,8 +43,8 @@ assert.equal(tot("voltage", "Uniforms"), 2074.55);
 assert.equal(tot("summit", "TSD Facilities"), Math.round((1159.03 - 348.5 - 11.84) * 100) / 100);
 assert.equal(tot("summit", "Uniforms & apparel"), 49.1);
 assert.equal(tot("voltage", "Facility convenience fees"), 11.84);
-assert.equal(bank.ignored.length, 2);
-assert.equal(bank.deposits.length, 0);
+assert.equal(bank.ignored.length, 1); // the Stripe payout
+assert.equal(bank.deposits.length, 1); // the $2,850 check deposit now counts as a deposit (tag it summit on the sheet)
 assert.ok(budgetVsActual(bank.expenses, BUDGETS).some((b) => b.org === "voltage" && b.category === "Uniforms" && Math.abs(b.left - (4296 - 2074.55)) < 0.001));
 
 // org filter
@@ -302,4 +302,39 @@ console.log("all tests passed");
   assert.equal(r.ledger.some((x) => x.player === "Ava Roe"), false);
   assert.equal(r.players.some((x) => x.player === "Ava Roe"), false);
   assert.equal(r.giving.length, 1);
+}
+
+// a check row tagged on the sheet: org, category and who it was written to
+{
+  const rows = rowsFromSheet([["Posted date","Original bank description","Debit","Credit","org","category","paid to"],["12/09/2026","Check","300","","summit","Facility Rental","Maple Valley Church"]]);
+  const e = classify(rows, [], "2026-06-01", "2027-07-31", []).expenses;
+  assert.deepEqual([e[0].org, e[0].category, e[0].tagged, e[0].amount], ["summit", "Facility Rental", true, 300]);
+  const r = buildReport({ charges: [], subs: [], bankRows: rows, rules: [], start: "2026-06-01", end: "2027-07-31", org: "all", today: "2026-12-14" });
+  assert.equal(r.expenses[0].payee, "Maple Valley Church");
+}
+
+// Summit's check income comes from the tagged deposit row on the sheet, not from fees.mjs
+{
+  const bankRows = [{ date: "2026-07-02", desc: "ATM Deposit BECU 26710", amount: 2850, org: "summit", balance: 2850 }];
+  const b = bankByOrg([], bankRows, BUILTIN_RULES, [], { amount: 2850, date: "2026-07-02" }, manualCharges(FEES));
+  assert.deepEqual(b.map((x) => [x.org, x.other_in, x.balance]), [["summit", 2850, 2850]]); // counted once, no unassigned gap
+}
+
+// a check that is a donation: tag the deposit row on the sheet
+{
+  const rows = rowsFromSheet([["Posted date","Original bank description","Debit","Credit","org","category","paid to","Running balance"],["12/10/2026","ATM Deposit BECU","","250","voltage","Donation","Pat Lee","1250"]]);
+  const r = buildReport({ charges: [], subs: [], bankRows: rows, rules: [], start: "2026-06-01", end: "2027-07-31", org: "all", today: "2026-12-14" });
+  assert.deepEqual(r.giving.map((c) => [c.org, c.kind, c.player, c.gross]), [["voltage", "donation", "Pat Lee", 250]]);
+  assert.equal(r.ledger.some((x) => x.player === "Pat Lee"), false);
+  const b = r.bank_by_org.find((x) => x.org === "voltage");
+  assert.equal(b.other_in, 250); // counted once in the bank table
+}
+
+// a check that is a player fee: tag the deposit row, player name in "paid to"
+{
+  const rows = rowsFromSheet([["Posted date","Original bank description","Debit","Credit","org","category","paid to","team","Running balance"],["12/10/2026","ATM Deposit BECU","","500","summit","Player fee","Pat Lee","12u","1250"]]);
+  const r = buildReport({ charges: [], subs: [], bankRows: rows, rules: [], start: "2026-06-01", end: "2027-07-31", org: "all", today: "2026-12-14" });
+  assert.equal(r.giving.length, 0);
+  assert.equal(r.ledger.some((x) => x.player === "Pat Lee" && x.paid >= 500), true);
+  assert.equal(r.bank_by_org.find((x) => x.org === "summit").other_in, 500);
 }
