@@ -21,7 +21,7 @@ const volt = rep.board.find((b) => b.org === "voltage");
 assert.equal(volt.past_due, 1);
 assert.equal(Math.round(volt.result * 100) / 100, 492);
 assert.equal(rep.transactions.length, 10);
-assert.ok(rep.ledger.length === 13); // 11 demo players + Natalie Thody (check) + Jasey Leblanc (roster)
+assert.ok(rep.ledger.length === 12); // 11 demo players + Jasey Leblanc (roster); Natalie Thody now comes from a tagged check on the sheet
 
 // Tahoma SD payment is split: Voltage share by category, remainder to Summit; built-in rules classify the rest
 import { BUILTIN_RULES, SPLITS, BUDGETS } from "./lib/builtin.mjs";
@@ -132,7 +132,7 @@ const leo = buildLedger([mk("2026-10-22", 250, "voltage", "Leo Vargas")], [], FE
 assert.deepEqual([leo.status, leo.inst_total, leo.owed_now, leo.this_month], ["Up to date", 7, 0, "Due by 2026-11-30"]);
 // Natalie Thody: $2850 check recorded in fees.mjs => Summit, 12u, paid in full
 import { manualCharges } from "./lib/ledger.mjs";
-const nat = buildLedger(manualCharges(FEES), [], FEES, "2026-11-01").rows.find((r) => r.player === "Natalie Thody");
+const nat = buildLedger([{ date: "2026-07-02", id: "c", gross: 2850, fee: 0, refunded: 0, org: "summit", team: "12u", player: "Natalie Thody", payer: "Ryan Thody" }], [], FEES, "2026-11-01").rows.find((r) => r.player === "Natalie Thody");
 assert.deepEqual([nat.org, nat.team, nat.status, nat.paid, nat.inst, nat.owed_now], ["summit", "12u", "Paid in full", 2850, 10, 0]);
 {
   const base = { id: "sub_x", status: "active", customer: { metadata: {} }, metadata: { org: "summit", team: "14u", player: "Shay Leblanc" }, items: { data: [{ price: { unit_amount: 23500 }, quantity: 1 }] } };
